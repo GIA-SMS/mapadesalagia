@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de Sala GIA</title>
+<meta name="claude:search" content="Ferramenta de escala de uma sala com 12 computadores e 3 notebooks. Mostra, por dia e por semana, quem usa cada máquina em cada hora, das 6h às 19h, e quais ficam livres quando a pessoa está de férias ou ausente. Férias vêm de uma planilha importada e ausências pontuais são registradas por um chat. Parecido com um quadro de reservas ou mapa de ocupação de estações de trabalho.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#071a38);--ink:light-dark(#111827,#e8eef8);--mut:light-dark(#5a6272,#a3b2c9);--em:#1f7a3a;--emd:light-dark(#1a6b32,#5fd283);--emt:light-dark(#e4f3e8,#0f2a1a);--nv:#0c2c5f;--cy:#00a9e0;--pk:light-dark(#ffe0cc,#4a2410);--pki:light-dark(#8a3a00,#ffc9a3);--ln:light-dark(#e1e6ee,#1e3560);--card:light-dark(#f3f6fa,#0d2448)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;font-weight:800}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:0 16px;font-weight:600;background:var(--ink);color:var(--bg)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ln)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+input,select{min-height:44px;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+small,.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--nv);color:#fff;border-top:6px solid var(--cy)}
+.logos{background:#fff;border-bottom:1px solid #e1e6ee}
+.logos .wrap{display:flex;align-items:center;gap:16px 32px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.logos img{height:56px;width:auto;display:block}
+.logos img.pmf{height:48px}
+@media(max-width:600px){.logos img{height:40px}.logos img.pmf{height:34px}}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-top:22px;padding-bottom:0}
+header h1{font-size:clamp(30px,4.5vw,48px);max-width:16ch}
+header p{margin:6px 0 16px;font-size:17px;opacity:.92}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;color:#fff;border-radius:8px 8px 0 0;padding:0 18px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<div class="logos"><div class="wrap">
+  <img class="pmf" src="img/pmf.png" alt="Prefeitura de Florianópolis – Saúde">
+  <img src="img/gia.png" alt="Gerência de Integração Assistencial – SMS PMF Florianópolis">
+  <img src="img/dia.png" alt="Departamento de Integração Assistencial – SMS Florianópolis">
+</div></div>
+<header>
+  <div class="wrap">
+    <div>
+      <p style="margin:0 0 8px;font-size:18px;font-weight:800;color:var(--cy)">Mapa de Sala GIA</p>
+      <h1 id="titulo">Escala da sala</h1>
+      <p id="subtit">12 computadores e 3 notebooks · carregando…</p>
+    </div>
+    <nav role="tablist">
+      <button data-tab="dia" aria-selected="true">Dia</button>
+      <button data-tab="semana" aria-selected="false">Semana</button>
+      <button data-tab="mapa" aria-selected="false">Mapa de sala</button>
+      <button data-tab="fixos" aria-selected="false">Horários fixos</button>
+      <button data-tab="ferias" aria-selected="false">Férias</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 0}
+.bar input[type=date]{width:auto}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-inline-start:auto;font-size:14px;color:var(--mut)}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:5px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-bottom:40px}
+aside{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start;border-top:1.5px solid var(--ln);padding-top:24px}
+@media(max-width:800px){aside{grid-template-columns:minmax(0,1fr)}}
+.dt{border-collapse:separate;border-spacing:3px;width:100%;min-width:1150px}
+.dt th{font-size:12px;line-height:1.2;color:var(--mut);font-weight:600;text-align:center;padding:4px 2px;border:0;vertical-align:bottom}
+.dt th:first-child{text-align:start}
+.dt td.agora{color:#fff;background:var(--cy);border-radius:6px;padding-inline:6px}
+.dt th,.dt td.nm{position:sticky;background:var(--bg)}
+.dt th{top:0;z-index:1}.dt td.nm{left:0;z-index:2}.dt th:first-child{left:0;z-index:3}
+.dt td.nm.agora{background:var(--cy);color:#fff}
+.dt td{padding:0;border:0;vertical-align:stretch}
+.dt td.nm{font-weight:800;font-size:14px;padding-inline-end:6px;white-space:nowrap;vertical-align:middle}
+.dt td.nm span{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.sl{padding:4px 5px;border-radius:6px;display:grid;gap:0;min-height:40px;align-content:center}
+.sl b{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.sl small{font-size:12px;line-height:1.2}
+.s-livre{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--em);color:var(--emd)}
+.s-liberado{background:var(--emt);box-shadow:inset 0 0 0 1.5px var(--em)}.s-liberado b{color:var(--emd)}
+.s-ocupado{background:var(--card)}
+.s-conflito{background:repeating-linear-gradient(135deg,light-dark(#ffd0d0,#5a1515) 0 6px,light-dark(#ffe9e9,#3a0d0d) 6px 12px);color:light-dark(#8b0000,#ffb3b3)}
+.pes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.pes li{padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600}
+.s-off{background:var(--card);color:var(--mut)}
+</style>
+<main class="wrap">
+  <div class="bar" id="navdia">
+    <button class="ghost" id="prev" aria-label="Dia anterior">◀</button>
+    <input type="date" id="data" aria-label="Data">
+    <b id="dsemana" style="font-size:18px;padding-inline:6px"></b>
+    <button class="ghost" id="next" aria-label="Próximo dia">▶</button>
+    <button class="ghost" id="hoje">Hoje</button>
+    <div class="leg">
+      <span><i style="border:1.5px solid var(--em)"></i>Livre</span>
+      <span><i style="background:var(--emt);border:1.5px solid var(--em)"></i>Liberada (férias/ausência)</span>
+      <span><i style="background:repeating-linear-gradient(135deg,#ffb3b3 0 3px,#ffe9e9 3px 6px)"></i>Duas pessoas no mesmo horário</span>
+      <span>Ocupada: cor de cada pessoa</span>
+    </div>
+  </div>
+
+  <section id="v-dia" class="grid2">
+    <div>
+      <ul class="pes" id="pes" aria-label="Cores por pessoa"></ul>
+      <div class="scroll"><table class="dt" id="eqs"></table></div>
+      <p class="mut" id="msgload">Carregando dados…</p>
+    </div>
+    <style>
+    .chat{border:1.5px solid var(--nv);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg)}
+    .chat>h2{font-size:20px;padding:14px 16px;background:var(--nv);color:#fff}
+    .chat>h2 small{display:block;font-weight:400;font-size:14px;color:inherit;opacity:.85;margin-top:4px}
+    .log{padding:12px;display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto;min-height:120px}
+    .msg{padding:9px 12px;border-radius:12px;max-width:92%;font-size:15px;white-space:pre-wrap}
+    .msg.eu{align-self:end;background:var(--ink);color:var(--bg);border-bottom-right-radius:3px}
+    .msg.bot{align-self:start;background:var(--card);border-bottom-left-radius:3px}
+    .prop{background:var(--bg);border:1.5px solid var(--em);border-radius:8px;padding:8px 10px;margin-top:6px}
+    .prop b{display:block}
+    .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+    .acts button{min-height:38px;padding:0 12px;font-size:15px}
+    .chat form{display:flex;gap:6px;padding:10px;border-top:1.5px solid var(--ln)}
+    .chat form input{flex:1}
+    .aus{list-style:none;margin:0;padding:0}
+    .aus li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--ln);font-size:15px}
+    .x{background:transparent;color:var(--mut);min-height:36px;padding:0 10px;border:1px solid var(--ln)}
+    aside h3{font-size:17px;margin:0 0 6px}aside h3+ul+h3{margin-top:22px}
+    </style>
+    <aside>
+      <p class="mut" id="semLogin" hidden>Para registrar uma ausência, escreva na aba “Ausências” da planilha da escala (ou entre com uma conta Claude para usar o chat).</p>
+      <div class="chat" id="chatBox">
+        <h2>Registrar ausência ou troca de horário<small>Escreva como numa conversa: “Ana não vem amanhã das 14h às 18h”, “Bernardo vem quinta à tarde em vez de de manhã”.</small></h2>
+        <div class="log" id="log" aria-live="polite"></div>
+        <form id="chatf"><input id="chatin" placeholder="Quem, quando e em que horário…" autocomplete="off" aria-label="Mensagem de ausência"><button>Enviar</button></form>
+      </div>
+      <div>
+      <h3>Mudanças neste dia</h3>
+      <ul class="aus" id="foraDia"></ul>
+      <h3>Próximas ausências e trocas registradas</h3>
+      <ul class="aus" id="ausList"></ul>
+      </div>
+    </aside>
+  </section>
+
+  <style>
+  table{border-collapse:collapse;width:100%}
+  th,td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--ln);font-size:15px;vertical-align:top}
+  th{font-size:14px;color:var(--mut);font-weight:600}
+  .wk td.c{padding:4px}
+  .wk{min-width:900px}
+  .wk th{text-align:start}
+  .wk td.mq{white-space:nowrap;font-size:14px}
+  .wk td.hj{background:light-dark(#eaf7fd,#0b2f52)}
+  .tr{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+  .tr li{padding:3px 8px;border-radius:6px;font-size:13px;line-height:1.3}
+  .tr li b{font-weight:700}
+  .tr li small{font-size:12px}
+  .tr .lv{color:var(--emd);box-shadow:inset 0 0 0 1px var(--em)}
+  .tr .lb{background:var(--emt);color:var(--emd);box-shadow:inset 0 0 0 1px var(--em)}
+  .tr .bq{background:var(--card);color:var(--mut)}
+  .tr .cf{background:repeating-linear-gradient(135deg,light-dark(#ffd0d0,#5a1515) 0 6px,light-dark(#ffe9e9,#3a0d0d) 6px 12px);color:light-dark(#8b0000,#ffb3b3)}
+  .strip{display:flex;gap:2px}
+  .strip i{flex:1;height:30px;border-radius:3px;font-style:normal;font-size:10px;display:grid;place-items:center;overflow:hidden;white-space:nowrap}
+  .wk th.hoje{color:var(--emd)}
+  </style>
+  <style>
+  .horas{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px}
+  .horas button{min-height:40px;padding:0 10px;font-size:15px;background:var(--card);color:var(--ink);border:1.5px solid var(--ln)}
+  .horas button[aria-pressed=true]{background:var(--nv);color:#fff;border-color:var(--nv)}
+  .mapa{position:relative;width:100%;min-width:760px;max-width:1100px;aspect-ratio:1000/640}
+  .mapa svg{position:absolute;inset:0;width:100%;height:100%}
+  .st{position:absolute;width:16%;height:8.75%;display:grid;align-content:center;padding:2px 8px;border-radius:8px;cursor:pointer;text-align:start;min-height:0;font-weight:400;color:inherit}
+  .st em{font-style:normal;font-size:12px;line-height:1.1;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st b{font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st small{font-size:11px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st.nb{width:14%}
+  .st[aria-pressed=true]{outline:3px solid var(--cy);outline-offset:2px}
+  .det{margin-top:18px;border:1.5px solid var(--ln);border-radius:12px;padding:14px 16px}
+  .det h3{font-size:19px;margin-bottom:10px}
+  .det .strip i{height:44px;font-size:11px;flex-direction:column}
+  .det .hh{display:flex;gap:2px;margin-top:3px}.det .hh span{flex:1;text-align:center;font-size:11px;color:var(--mut)}
+  </style>
+  <section id="v-mapa" hidden style="padding-bottom:40px">
+    <h2 id="mapaTit" style="font-size:24px;margin-bottom:10px"></h2>
+    <div class="horas" id="horas" role="group" aria-label="Hora"></div>
+    <div class="scroll"><div class="mapa" id="mapa">
+      <svg viewBox="0 0 1000 640" aria-hidden="true">
+        <g style="stroke:var(--ink)" fill="none" stroke-width="5" stroke-linejoin="round">
+          <path d="M60 8 H8 V632 H992 V8 H170"/>
+        </g>
+        <g style="fill:var(--mut)" font-size="17" font-weight="700" font-family="Schibsted Grotesk,sans-serif">
+          <text x="115" y="34" text-anchor="middle">▼ Entrada</text>
+        </g>
+        <path style="stroke:var(--mut)" d="M60 8 Q60 60 112 60" fill="none" stroke-dasharray="5 5" stroke-width="2"/>
+        <g style="fill:light-dark(#d9dee8,#1d3560);stroke:var(--ln)" stroke-width="2">
+          <rect x="320" y="120" width="560" height="32" rx="4"/>
+          <rect x="320" y="330" width="560" height="50" rx="4"/>
+          <path d="M590 520 H800 Q830 520 832 550 L842 632 H578 L586 550 Q588 520 590 520Z"/>
+        </g>
+        <g style="fill:var(--nv)">
+          <rect x="400" y="122" width="40" height="7" rx="2"/><rect x="580" y="122" width="40" height="7" rx="2"/><rect x="760" y="122" width="40" height="7" rx="2"/>
+          <rect x="400" y="143" width="40" height="7" rx="2"/><rect x="580" y="143" width="40" height="7" rx="2"/><rect x="760" y="143" width="40" height="7" rx="2"/>
+          <rect x="400" y="332" width="40" height="7" rx="2"/><rect x="580" y="332" width="40" height="7" rx="2"/><rect x="760" y="332" width="40" height="7" rx="2"/>
+          <rect x="400" y="371" width="40" height="7" rx="2"/><rect x="580" y="371" width="40" height="7" rx="2"/><rect x="760" y="371" width="40" height="7" rx="2"/>
+        </g>
+        <text style="fill:var(--mut)" x="710" y="590" text-anchor="middle" font-size="15" font-family="Schibsted Grotesk,sans-serif">Mesa dos notebooks</text>
+        <rect style="fill:var(--card);stroke:var(--ink)" x="8" y="465" width="320" height="167" stroke-width="4"/>
+        <text style="fill:var(--ink)" x="168" y="556" text-anchor="middle" font-size="22" font-weight="800" font-family="Schibsted Grotesk,sans-serif">Sala da Coordenação</text>
+      </svg>
+      <div id="estacoes"></div>
+    </div></div>
+    <p class="mut">Clique em um computador para ver o dia inteiro dele. Desenho feito a partir do croqui da sala (fora de escala).</p>
+    <div class="det" id="det" hidden></div>
+  </section>
+
+  <section id="v-semana" hidden style="padding-bottom:40px">
+    <h2 id="semTit" style="font-size:26px;margin-bottom:12px"></h2>
+    <div class="scroll"><table class="wk" id="wk"></table></div>
+    <p class="mut" id="semLeg"></p>
+  </section>
+
+  <style>
+  .panel{border:1.5px solid var(--ln);border-radius:12px;padding:16px;margin-bottom:20px}
+  .panel h2{font-size:22px;margin-bottom:12px}
+  .lk{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--nv);color:#fff;font-weight:600;text-decoration:none}
+  .lk:hover{background:var(--cy)}.lk:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+  .frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+  .frm label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+  .dias{display:flex;gap:4px;flex-wrap:wrap}
+  .dias label{display:flex;align-items:center;gap:4px;border:1.5px solid var(--ln);border-radius:8px;padding:0 9px;min-height:44px;color:var(--ink);font-size:15px}
+  .eqed{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  </style>
+  <section id="v-fixos" hidden style="padding-bottom:40px">
+    <div class="panel">
+      <h2>Horários fixos</h2>
+      <p class="mut" style="margin-top:-6px">Vêm da aba “Horários fixos” da planilha da escala. Para mudar, edite a planilha: o site atualiza sozinho a cada hora, em dias úteis.</p>
+      <p><a class="lk" href="https://docs.google.com/spreadsheets/d/1s7fpBKu-TnOcdhKfIalkS2jwErAIIMp7jLPbMtMb1Ao/edit" target="_blank" rel="noopener">Abrir a planilha da escala ↗</a></p>
+      <div class="scroll"><table><thead><tr><th>Máquina</th><th>Pessoa</th><th>Dias</th><th>Horário</th><th>Observação</th></tr></thead><tbody id="fixList"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="v-ferias" hidden style="padding-bottom:40px">
+    <div class="panel">
+      <h2 id="ferTit">Férias</h2>
+      <p class="mut" style="margin-top:-6px">Vêm da planilha “Previsão férias servidores GIA” (abas de cada ano).</p>
+      <p style="display:flex;flex-wrap:wrap;gap:8px"><a class="lk" href="https://docs.google.com/spreadsheets/d/1RKeJNameJbgjwdh3zV1fSsj0BS65ooBc-eAXaPqIkBk/edit" target="_blank" rel="noopener">Abrir a planilha de férias da GIA ↗</a></p>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="soFut" checked style="min-height:0;width:20px;height:20px"> Esconder períodos que já terminaram</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="soSala" checked style="min-height:0;width:20px;height:20px"> Mostrar só quem tem horário na sala</label>
+      <p class="mut" id="ferNL"></p>
+      <div class="scroll"><table><thead><tr><th>Pessoa</th><th>Início</th><th>Fim</th><th>Tipo</th><th>Na sala como</th><th>Origem</th></tr></thead><tbody id="ferList"></tbody></table></div>
+    </div>
+  </section>
+  <p class="mut" id="atualiz" style="padding-bottom:28px"></p>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pdate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pdate(s);d.setDate(d.getDate()+n);return iso(d)};
+const br=s=>s?s.split('-').reverse().join('/'):'';
+const DS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const DL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const DF=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+const dsem=s=>DL[pdate(s).getDay()]+', '+br(s);
+/* faixas de 1 em 1 hora: mude H0, H1 ou PASSO para ajustar */
+const H0=6,H1=19,PASSO=1;
+const BL=[];for(let h=H0;h<H1;h+=PASSO)BL.push(h);
+const faixa=(hi,hf)=>hi<=H0&&hf>=H1?'Dia todo':`${hi}h–${hf}h`;
+const ANT={manha:[H0,12],tarde:[12,H1],dia:[H0,H1]};
+const rng=x=>(typeof x.hi==='number'&&typeof x.hf==='number')?[x.hi,x.hf]:(ANT[x.turno]||[H0,H1]);
+const cobre=(x,h)=>{const[a,b]=rng(x);return a<h+PASSO&&b>h};
+const DEF=[...Array(12)].map((_,i)=>({id:'pc'+pad(i+1),nome:'PC '+pad(i+1),tipo:'pc'})).concat([1,2,3].map(i=>({id:'nb'+i,nome:'Notebook '+i,tipo:'nb'})));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const hojeISO=()=>iso(new Date());
+const S={equip:DEF,fixos:[],ferias:{itens:[]},aus:[],day:hojeISO(),tab:'dia',chat:[],loaded:0};
+let db=null;
+
+const STOP=['da','de','do','das','dos','e'];
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.includes(w));
+function mesma(a,b){const A=norm(a),B=norm(b);if(!A.length||!B.length)return false;const[s,l]=A.length<=B.length?[A,B]:[B,A];return s[0]===l[0]&&s.every(w=>l.includes(w))}
+const pessoas=()=>[...new Set(S.fixos.map(f=>f.pessoa))].sort((a,b)=>a.localeCompare(b,'pt'));
+const primeiro=n=>String(n).split(/\s+/)[0];
+
+function fora(p,d,h){
+  for(const f of S.ferias.itens||[]) if(f.inicio<=d&&d<=f.fim&&mesma(p,f.pessoa)) return {tipo:f.tipo||'férias'};
+  for(const a of S.aus) if(a.tipo!=='extra'&&a.inicio<=d&&d<=a.fim&&cobre(a,h)&&mesma(p,a.pessoa)) return {tipo:a.motivo||'ausência'};
+  return null;
+}
+/* dias sem expediente: lista fixa + aba "Feriados" da planilha da escala (colunas Data e Descrição) */
+const SEMEXP={'2026-12-24':'Ponto facultativo','2026-12-25':'Ponto facultativo','2026-12-31':'Ponto facultativo','2027-01-01':'Ponto facultativo'};
+S.feriados={};
+function diaSemExpediente(d){const wd=pdate(d).getDay();return S.feriados[d]||SEMEXP[d]||((wd===0||wd===6)?'Fim de semana':'')}
+function slot(eq,d,h){
+  const wd=pdate(d).getDay();
+  const fx=S.fixos.filter(f=>f.equip===eq.id&&(f.dias||[]).includes(wd)&&cobre(f,h));
+  const ps=fx.map(f=>({pessoa:f.pessoa,fora:fora(f.pessoa,d,h),f}));
+  for(const x of S.aus)if(x.tipo==='extra'&&x.equip===eq.id&&x.inicio<=d&&d<=x.fim&&cobre(x,h)&&!ps.some(p=>!p.fora&&mesma(p.pessoa,x.pessoa)))
+    ps.push({pessoa:pessoas().find(p=>mesma(p,x.pessoa))||x.pessoa,fora:null,extra:1,f:{hi:x.hi,hf:x.hf,obs:x.motivo?'troca · '+x.motivo:'troca de horário'}});
+  const pres=ps.filter(p=>!p.fora);
+  let st='livre';
+  const bq=(eq.bloq||[]).find(b=>b.hi<=h&&h<b.hf);
+  const fe=diaSemExpediente(d);
+  if(fe) return {st:'off',ps:[],pres:[],motivo:fe};
+  else if(bq) return {st:'bloq',ps:[],pres:[],motivo:bq.motivo||'Indisponível'};
+  else if(pres.length>1) st='conflito';
+  else if(pres.length===1) st='ocupado';
+  else if(ps.length) st='liberado';
+  return {st,ps,pres};
+}
+function slotHTML(s,h){
+  if(s.st==='off') return `<div class="sl s-off"><b>${esc(s.motivo==='Fim de semana'?'—':s.motivo)}</b></div>`;
+  if(s.st==='bloq') return `<div class="sl s-off"><b>${esc(s.motivo)}</b></div>`;
+  if(s.st==='livre') return `<div class="sl s-livre"><b>Livre</b></div>`;
+  if(s.st==='liberado'){const p=s.ps[0];return `<div class="sl s-liberado" title="${esc(p.pessoa+' · '+p.fora.tipo)}"><b>Livre</b><small>${esc(primeiro(p.pessoa))} · ${esc(p.fora.tipo)}</small></div>`}
+  const nomes=s.pres.map(p=>primeiro(p.pessoa)).join(' + ');
+  let ob='';if(s.pres.length===1){const f=s.pres[0].f;if(f.obs&&h===rng(f)[0])ob=f.obs}
+  const cs=s.st==='ocupado'?` style="${corDe(s.pres[0].pessoa)}"`:'';
+  return `<div class="sl s-${s.st}"${cs} title="${esc(s.pres.map(p=>p.pessoa).join(' + '))}"><b>${esc(nomes)}</b>${ob?`<small>${esc(ob)}</small>`:''}</div>`;
+}
+const HUES=[215,25,280,0,190,45,330,250,15,300,200,55,345,265,175,35];
+const corDe=p=>{const i=pessoas().findIndex(x=>x===p);const h=HUES[(i<0?0:i)%HUES.length];
+  return `background:light-dark(hsl(${h} 80% 87%),hsl(${h} 45% 30%));color:light-dark(hsl(${h} 65% 24%),hsl(${h} 90% 90%))`};
+const blocoAgora=()=>{const n=new Date(),h=n.getHours();return BL.find(b=>h>=b&&h<b+PASSO)};
+
+function renderDia(){
+  const d=S.day, wd=pdate(d).getDay(), hj=d===hojeISO(), ag=hj?blocoAgora():undefined;
+  $('#data').value=d;
+  $('#pes').innerHTML=pessoas().map(p=>`<li style="${corDe(p)}">${esc(p)}</li>`).join('');
+  let livres=0,livAg=0,tot=0;
+  const body=BL.map(h=>`<tr><td class="nm${h===ag?' agora':''}">${h}h–${h+PASSO}h</td>${S.equip.map(eq=>{
+    const s=slot(eq,d,h);const lv=s.st==='livre'||s.st==='liberado';if(s.st!=='bloq')tot++;if(lv){livres++;if(h===ag)livAg++}
+    return `<td>${slotHTML(s,h)}</td>`}).join('')}</tr>`).join('');
+  $('#eqs').innerHTML=`<thead><tr><th>Horário</th>${S.equip.map(eq=>`<th>${esc(eq.nome)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>`;
+  $('#dsemana').textContent=DF[wd];
+  const quando=(hj?'Hoje, '+DF[wd].toLowerCase():DF[wd])+', '+br(d).slice(0,5);
+  const fe=diaSemExpediente(d);
+  $('#titulo').textContent=fe?`${quando}: ${fe.toLowerCase()}`
+    :ag!==undefined?`Agora (${ag}h–${ag+PASSO}h): ${livAg} de ${S.equip.length} máquinas livres`
+    :`${quando}: ${livres} de ${tot} horários livres`;
+  const fr=[];
+  for(const p of pessoas()){
+    const hs=BL.filter(h=>fora(p,d,h));
+    if(hs.length){const tipo=fora(p,d,hs[0]).tipo;fr.push(`<li><span><b>${esc(p)}</b> · ${esc(tipo)} · ${esc(hs.length===BL.length?'dia todo':faixa(hs[0],hs[hs.length-1]+PASSO))}</span></li>`)}
+  }
+  const nome=Object.fromEntries(S.equip.map(e=>[e.id,String(e.nome).replace(/\s*\(.*$/,'')]));
+  for(const x of S.aus.filter(x=>x.tipo==='extra'&&x.inicio<=d&&d<=x.fim))fr.push(`<li><span><b>${esc(x.pessoa)}</b> · vem ${esc(faixa(x.hi,x.hf))} · ${esc(nome[x.equip]||'')}${x.motivo?' · '+esc(x.motivo):''}</span></li>`);
+  $('#foraDia').innerHTML=fr.join('')||'<li class="mut">Nenhuma mudança na escala fixa.</li>';
+}
+const nomeEq=id=>{const e=S.equip.find(x=>x.id===id);return e?String(e.nome).replace(/\s*\(.*$/,''):id};
+function renderAus(){
+  const h=hojeISO();
+  const l=S.aus.filter(a=>a.fim>=h).sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  $('#ausList').innerHTML=l.map(a=>`<li><span><b>${esc(a.pessoa)}</b> · ${a.tipo==='extra'?'<b>vem</b> · ':'falta · '}${a.inicio===a.fim?esc(dsem(a.inicio)):esc(dsem(a.inicio))+' a '+esc(dsem(a.fim))} · ${esc(faixa(...rng(a)))}${a.tipo==='extra'&&a.equip?' · '+esc(nomeEq(a.equip)):''}${a.motivo?' · '+esc(a.motivo):''}</span>${a.plan?'<small class="mut">planilha</small>':`<button class="x" data-del="${esc(a.id)}" aria-label="Apagar ausência">✕</button>`}</li>`).join('')||'<li class="mut">Nada registrado para os próximos dias.</li>';
+}
+const COR={livre:'background:var(--bg);box-shadow:inset 0 0 0 1px var(--em)',liberado:'background:var(--emt);color:var(--emd);box-shadow:inset 0 0 0 1px var(--em)',ocupado:'',conflito:'background:repeating-linear-gradient(135deg,#ffb3b3 0 3px,#ffe9e9 3px 6px);color:#8b0000',bloq:'background:var(--card);opacity:.5',off:'background:var(--card);opacity:.5'};
+function trechos(eq,d){
+  const out=[];
+  for(const b of BL){
+    const s=slot(eq,d,b);
+    const key=s.st==='ocupado'?'o:'+s.pres[0].pessoa:s.st==='conflito'?'c:'+s.pres.map(p=>p.pessoa).join('+'):s.st==='liberado'?'l:'+s.ps[0].pessoa+s.ps[0].fora.tipo:s.st==='bloq'?'b:'+s.motivo:s.st;
+    const last=out[out.length-1];
+    if(last&&last.key===key)last.hf=b+PASSO;else out.push({key,s,hi:b,hf:b+PASSO});
+  }
+  return out;
+}
+function chip(t){
+  const s=t.s,hr=`${t.hi}h–${t.hf}h`;
+  if(s.st==='ocupado')return `<li style="${corDe(s.pres[0].pessoa)}"><b>${esc(primeiro(s.pres[0].pessoa))}</b> ${hr}</li>`;
+  if(s.st==='conflito')return `<li class="cf"><b>${esc(s.pres.map(p=>primeiro(p.pessoa)).join(' + '))}</b> ${hr}</li>`;
+  if(s.st==='liberado')return `<li class="lb"><b>Livre</b> ${hr}<br><small>${esc(primeiro(s.ps[0].pessoa))} · ${esc(s.ps[0].fora.tipo)}</small></li>`;
+  if(s.st==='bloq')return `<li class="bq">${esc(s.motivo)} ${hr}</li>`;
+  if(s.st==='off')return `<li class="bq">${esc(s.motivo)}</li>`;
+  return `<li class="lv">Livre ${hr}</li>`;
+}
+function renderSemana(){
+  const d=pdate(S.day);const seg=addD(S.day,-((d.getDay()+6)%7));
+  const dias=[0,1,2,3,4].map(i=>addD(seg,i));const h=hojeISO();
+  $('#semTit').textContent=`Semana de segunda, ${br(dias[0]).slice(0,5)}, a sexta, ${br(dias[4]).slice(0,5)}`;
+  $('#semLeg').textContent=`Cada célula lista, em ordem, quem usa a máquina e os períodos livres do dia (das ${H0}h às ${H1}h).`;
+  $('#wk').innerHTML=`<thead><tr><th>Máquina</th>${dias.map((x,i)=>`<th class="${x===h?'hoje':''}">${DF[i+1]}<br>${br(x).slice(0,5)}</th>`).join('')}</tr></thead><tbody>`+
+   S.equip.map(eq=>`<tr><td class="mq"><b>${esc(String(eq.nome).replace(/\s*\(.*$/,''))}</b>${/\(/.test(eq.nome)?`<br><small>${esc(String(eq.nome).replace(/^[^(]*/,''))}</small>`:''}</td>${dias.map(x=>`<td class="c${x===h?' hj':''}"><ul class="tr">${trechos(eq,x).map(chip).join('')}</ul></td>`).join('')}</tr>`).join('')+'</tbody>';
+}
+function renderFixos(){
+  const ord=Object.fromEntries(S.equip.map((e,i)=>[e.id,i]));
+  const nome=Object.fromEntries(S.equip.map(e=>[e.id,e.nome]));
+  const l=[...S.fixos].sort((a,b)=>(ord[a.equip]??99)-(ord[b.equip]??99)||rng(a)[0]-rng(b)[0]||a.pessoa.localeCompare(b.pessoa,'pt'));
+  $('#fixList').innerHTML=l.map(f=>`<tr><td>${esc(nome[f.equip]||f.maq||f.equip)}</td><td><b>${esc(f.pessoa)}</b></td><td>${esc((f.dias||[]).map(x=>DL[x]).join(', '))}</td><td>${esc(faixa(...rng(f)))}</td><td>${esc(f.obs||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">Nenhum horário fixo na planilha.</td></tr>';
+}
+function renderFerias(){
+  const F=S.ferias,so=$('#soSala').checked,fu=$('#soFut').checked,ps=pessoas(),h=hojeISO();
+  const l=(F.itens||[]).map(f=>({...f,na:ps.filter(p=>mesma(p,f.pessoa))})).filter(f=>(!so||f.na.length)&&(!fu||f.fim>=h)).sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  $('#ferTit').textContent=`Férias e licenças (${l.length} períodos)`;
+  $('#ferList').innerHTML=l.map(f=>`<tr><td>${esc(f.pessoa)}</td><td>${esc(dsem(f.inicio))}</td><td>${esc(dsem(f.fim))}</td><td>${esc(f.tipo||'férias')}</td><td>${f.na.length?esc(f.na.join(', ')):'<span class="mut">—</span>'}</td><td><small title="${esc(f.texto||'')}">${esc(f.origem||'')}</small></td></tr>`).join('')||`<tr><td colspan="6" class="mut">Nenhum período para mostrar.</td></tr>`;
+  const nl=S.ferNaoLidas||[];
+  $('#ferNL').innerHTML=nl.length?`<b>Não consegui ler ${nl.length} anotação(ões) da planilha de férias:</b> `+nl.map(x=>`${esc(x.pessoa)} (${x.ano}): “${esc(x.texto)}”`).join('; ')+'. Escreva no formato “05/01 a 19/01” para que entrem no site.':'';
+}
+function renderChat(){
+  const lg=$('#log');
+  lg.innerHTML=S.chat.map((m,i)=>{
+    if(m.who==='eu')return `<div class="msg eu">${esc(m.text)}</div>`;
+    let h=`<div class="msg bot">${esc(m.text)}`;
+    if(m.props&&m.props.length){
+      h+=m.props.map(p=>`<div class="prop"><b>${esc(p.pessoa)} · ${p.tipo==='extra'?'vem em outro horário':'ausência'}</b>${p.inicio===p.fim?esc(dsem(p.inicio)):esc(dsem(p.inicio)+' a '+dsem(p.fim))} · ${esc(faixa(p.hi,p.hf))}${p.tipo==='extra'?' · '+esc(nomeEq(p.equip))+(p.aviso?`<br><small>${esc(p.aviso)}</small>`:''):''}${p.motivo?' · '+esc(p.motivo):''}${p.tipo!=='extra'&&!pessoas().some(x=>mesma(x,p.pessoa))?'<br><small>Essa pessoa não tem horário fixo; não libera máquina.</small>':''}</div>`).join('');
+      if(!m.done)h+=`<div class="acts"><button data-ok="${i}">Confirmar</button><button class="ghost" data-no="${i}">Descartar</button></div>`;
+      else h+=`<div class="acts"><small>${esc(m.done)}</small></div>`;
+    }
+    return h+'</div>';
+  }).join('');
+  lg.scrollTop=lg.scrollHeight;
+}
+function render(){
+  renderDia();renderAus();
+  if(S.tab==='semana')renderSemana();
+  if(S.tab==='fixos')renderFixos();
+  if(S.tab==='ferias')renderFerias();
+  if(S.tab==='mapa')renderMapa();
+  $('#subtit').textContent=`${S.equip.filter(e=>e.tipo!=='nb').length} computadores e ${S.equip.filter(e=>e.tipo==='nb').length} notebooks · das ${H0}h às ${H1}h, de ${PASSO} em ${PASSO} horas · ${pessoas().length} pessoas com horário fixo`;
+}
+/* mapa de sala: centro de cada estação no desenho (1000 x 640) */
+const POS={pc12:[420,82],pc11:[600,82],pc10:[780,82],pc09:[420,190],pc08:[600,190],pc07:[780,190],
+  pc06:[420,292],pc05:[600,292],pc04:[780,292],pc03:[420,418],pc02:[600,418],pc01:[780,418],
+  nb2:[710,484],nb1:[490,576],nb3:[912,576]};
+S.mh=null;S.sel=null;
+function renderMapa(){
+  const d=S.day,hj=d===hojeISO(),ag=hj?blocoAgora():undefined;
+  if(S.mh===null)S.mh=ag!==undefined?ag:8;
+  const h=S.mh;
+  $('#mapaTit').textContent=`${DF[pdate(d).getDay()]}, ${br(d).slice(0,5)} · ${h}h–${h+PASSO}h`;
+  $('#horas').innerHTML=BL.map(b=>`<button data-h="${b}" aria-pressed="${b===h}">${b}h${b===ag?' · agora':''}</button>`).join('');
+  $('#estacoes').innerHTML=S.equip.filter(e=>POS[e.id]).map(eq=>{
+    const [x,y]=POS[eq.id],nb=eq.tipo==='nb',w=nb?140:160,s=slot(eq,d,h);
+    const lab=String(eq.nome).replace(/\s*\(.*$/,'');
+    let cls='s-'+s.st,st='',b='',sm='';
+    if(s.st==='off'){b=s.motivo}
+    else if(s.st==='bloq'){cls='s-off';b=s.motivo}
+    else if(s.st==='livre'){b='Livre'}
+    else if(s.st==='liberado'){b='Livre';sm=primeiro(s.ps[0].pessoa)+' · '+s.ps[0].fora.tipo}
+    else{b=s.pres.map(p=>primeiro(p.pessoa)).join(' + ');if(s.st==='ocupado')st=corDe(s.pres[0].pessoa)}
+    return `<button class="st sl ${cls}${nb?' nb':''}" data-st="${esc(eq.id)}" aria-pressed="${S.sel===eq.id}" style="left:${(x-w/2)/10}%;top:${(y-28)/6.4}%;${st}" title="${esc(eq.nome)}"><em>${esc(lab)}</em><b>${esc(b)}</b>${sm?`<small>${esc(sm)}</small>`:''}</button>`;
+  }).join('');
+  const eq=S.equip.find(e=>e.id===S.sel);
+  $('#det').hidden=!eq;
+  if(eq){
+    const cel=BL.map(b=>{const s=slot(eq,d,b);
+      const quem=s.st==='bloq'?s.motivo:s.st==='off'?s.motivo:s.st==='livre'?'Livre':s.st==='liberado'?'Livre ('+s.ps[0].pessoa+' · '+s.ps[0].fora.tipo+')':s.pres.map(p=>p.pessoa).join(' + ');
+      const ini=s.st==='ocupado'||s.st==='conflito'?s.pres.map(p=>primeiro(p.pessoa)).join('+'):s.st==='bloq'?s.motivo:'';
+      return `<i style="${s.st==='ocupado'?corDe(s.pres[0].pessoa):COR[s.st]}" title="${esc(b+'h–'+(b+PASSO)+'h: '+quem)}">${esc(ini)}</i>`}).join('');
+    $('#det').innerHTML=`<h3>${esc(eq.nome)} · ${esc(DL[pdate(d).getDay()])}, ${esc(br(d).slice(0,5))}</h3><div class="strip">${cel}</div><div class="hh">${BL.map(b=>`<span>${b}h</span>`).join('')}</div>`;
+  }
+}
+document.addEventListener('click',e=>{
+  const hb=e.target.closest('[data-h]');if(hb){S.mh=+hb.dataset.h;renderMapa();return}
+  const sb=e.target.closest('[data-st]');if(sb){S.sel=S.sel===sb.dataset.st?null:sb.dataset.st;renderMapa()}
+});
+setInterval(()=>{if(S.tab==='dia'&&S.day===hojeISO())renderDia()},60000);
+
+/* abas */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  S.tab=b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  for(const t of ['dia','semana','mapa','fixos','ferias'])$('#v-'+t).hidden=t!==S.tab;
+  $('#navdia').hidden=!(S.tab==='dia'||S.tab==='semana'||S.tab==='mapa');
+  render();
+}));
+$('#prev').onclick=()=>{S.day=addD(S.day,S.tab==='semana'?-7:-1);render()};
+$('#next').onclick=()=>{S.day=addD(S.day,S.tab==='semana'?7:1);render()};
+$('#hoje').onclick=()=>{S.day=hojeISO();render()};
+$('#data').onchange=e=>{if(e.target.value){S.day=e.target.value;render()}};
+
+/* banco (só para o chat de ausências) */
+const semDb=()=>{if(!db){addBot('Para registrar pelo chat é preciso estar com a conta Claude conectada. Use a aba Ausências da planilha.');return true}return false};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){if(semDb())return;try{await db.doc('aus/'+b.dataset.del).delete()}catch(err){alertMsg(err.message||err)}}
+  if(b.dataset.ok!==undefined){
+    const m=S.chat[+b.dataset.ok];if(semDb()||m.done)return;m.done='Salvando…';renderChat();
+    try{for(const p of m.props){const {aviso,...q}=p;await db.doc('aus/'+uid()).set({...q,criadoEm:new Date().toISOString()})}m.done='Registrado ✓ (aparece para todos na próxima atualização do site)'}
+    catch(err){m.done='Erro ao salvar: '+(err.message||err)}
+    renderChat();
+  }
+  if(b.dataset.no!==undefined){S.chat[+b.dataset.no].done='Descartado';renderChat()}
+});
+$('#soSala').onchange=renderFerias;$('#soFut').onchange=renderFerias;
+function alertMsg(t){addBot(String(t))}
+
+/* chat */
+function addBot(text,props){S.chat.push({who:'bot',text,props});renderChat()}
+const okISO=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+function livreEm(eqId,ini,fim,hi,hf,pessoa){
+  const eq=S.equip.find(e=>e.id===eqId);if(!eq)return false;
+  for(let d=ini;d<=fim;d=addD(d,1)){if(diaSemExpediente(d))continue;for(let h=hi;h<hf;h+=PASSO){const s=slot(eq,d,h);
+    if(s.st==='bloq')return false;if(s.pres.some(p=>!mesma(p.pessoa,pessoa)))return false}}
+  return true;
+}
+function maquinaPara(pessoa,ini,fim,hi,hf,pedida){
+  const deles=[...new Set(S.fixos.filter(f=>mesma(f.pessoa,pessoa)).map(f=>f.equip))];
+  if(pedida){const id=idMaq(pedida);if(S.equip.some(e=>e.id===id))return {equip:id,aviso:livreEm(id,ini,fim,hi,hf,pessoa)?'':'Atenção: essa máquina já está ocupada em parte desse horário.'}}
+  for(const id of deles)if(livreEm(id,ini,fim,hi,hf,pessoa))return {equip:id,aviso:''};
+  const outra=S.equip.find(e=>e.tipo!=='nb'&&livreEm(e.id,ini,fim,hi,hf,pessoa))||S.equip.find(e=>livreEm(e.id,ini,fim,hi,hf,pessoa));
+  if(outra)return {equip:outra.id,aviso:deles.length?'A máquina de costume está ocupada nesse horário; sugeri uma livre.':'Sugeri uma máquina livre nesse horário.'};
+  return {equip:deles[0]||S.equip[0].id,aviso:'Nenhuma máquina livre no horário todo; ficará marcado como conflito.'};
+}
+function limpar(v){
+  const out=[];
+  for(const a of (v&&v.ausencias)||[]){
+    if(!a||!a.pessoa||!okISO(a.inicio))continue;
+    const fim=okISO(a.fim)&&a.fim>=a.inicio?a.fim:a.inicio;
+    const nome=pessoas().find(p=>mesma(p,a.pessoa))||String(a.pessoa).trim();
+    let hi=Math.round(+a.hi),hf=Math.round(+a.hf);
+    if(!(hi>=0&&hf>hi)){[hi,hf]=ANT[a.turno]||[H0,H1]}
+    hi=Math.max(H0,hi);hf=Math.min(H1,hf);if(hf<=hi){hi=H0;hf=H1}
+    const o={tipo:a.tipo==='extra'?'extra':'ausencia',pessoa:nome,inicio:a.inicio,fim,hi,hf,motivo:String(a.motivo||'').slice(0,60)};
+    if(o.tipo==='extra')Object.assign(o,maquinaPara(nome,o.inicio,fim,hi,hf,a.maquina));
+    out.push(o);
+  }
+  return out;
+}
+function localParse(t){
+  const raw=t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  let best=null,sc=0;
+  for(const p of pessoas()){const tk=norm(p);if(!new RegExp('\\b'+tk[0]+'\\b').test(raw))continue;const s=tk.filter(w=>new RegExp('\\b'+w+'\\b').test(raw)).length;if(s>sc){sc=s;best=p}}
+  const h=hojeISO(),ds=[];
+  for(const m of raw.matchAll(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g)){
+    let y=m[3]?(m[3].length===2?'20'+m[3]:m[3]):String(new Date().getFullYear());
+    let s=`${y}-${pad(+m[2])}-${pad(+m[1])}`;if(!m[3]&&s<addD(h,-60))s=`${+y+1}-${pad(+m[2])}-${pad(+m[1])}`;ds.push(s);
+  }
+  if(!ds.length){
+    if(/depois de amanha/.test(raw))ds.push(addD(h,2));
+    else if(/amanha/.test(raw))ds.push(addD(h,1));
+    else if(/\bhoje\b/.test(raw))ds.push(h);
+    else{const w=['segunda','terca','quarta','quinta','sexta'].findIndex(x=>raw.includes(x));if(w>=0){const wd=w+1;const cur=new Date().getDay();ds.push(addD(h,(wd-cur+7)%7))}}
+  }
+  let hi,hf;const hm=raw.match(/(?:das?\s*)?(\d{1,2})\s*(?:h|:00|horas?)\s*(?:as|a|ate|-|–)\s*(\d{1,2})\s*(?:h|:00|horas?)?/);
+  if(hm){hi=+hm[1];hf=+hm[2]}
+  else if(/manha/.test(raw)&&!/tarde/.test(raw))[hi,hf]=ANT.manha;
+  else if(/tarde/.test(raw)&&!/manha/.test(raw))[hi,hf]=ANT.tarde;
+  else{const ap=raw.match(/(?:a partir d[ae]s?|depois d[ae]s?|apos as?)\s*(\d{1,2})\s*h?/),at=raw.match(/(?:ate as?|antes d[ae]s?)\s*(\d{1,2})\s*h?/);hi=ap?+ap[1]:H0;hf=at?+at[1]:H1}
+  const mot=(raw.match(/ferias|licenca|atestado|consulta|curso|capacitacao|reuniao|folga|evento|congresso|treinamento|home office|teletrabalho/)||[''])[0];
+  if(!best||!ds.length)return {ausencias:[],pergunta:!best?'Não reconheci a pessoa. Use o nome como está nos horários fixos.':'Para quando? Pode escrever “amanhã”, “sexta” ou uma data como 18/12.'};
+  const extra=!/\bnao\b|falta|ausen|ferias|licen|folga|atestad|sai\b|saira/.test(raw)&&/\bvem\b|vira\b|vai vir|estara|vai estar|chega|presencial/.test(raw);
+  return {ausencias:[{tipo:extra?'extra':'ausencia',pessoa:best,inicio:ds[0],fim:ds[1]||ds[0],hi,hf,motivo:mot}]};
+}
+async function interpretar(t){
+  const sample=window.claude?await window.claude.use('sample').catch(()=>null):null;
+  if(sample&&!S.semIA){
+    const h=hojeISO();
+    const prompt=`Você converte uma mensagem em português sobre mudanças na escala de uma sala de computadores em JSON: ausências e vindas em horário diferente do fixo.
+Hoje é ${h} (${DL[new Date().getDay()]}). Fuso de Brasília.
+Pessoas cadastradas e horários fixos: ${JSON.stringify(pessoas().map(p=>p+': '+S.fixos.filter(f=>f.pessoa===p).map(f=>nomeEq(f.equip)+' '+(f.dias||[]).map(x=>DL[x]).join('/')+' '+f.hi+'h-'+f.hf+'h').join('; ')))}.
+Máquinas: ${JSON.stringify(S.equip.map(e=>String(e.nome).replace(/\s*\(.*$/,'')))}.
+Regras: use o nome exatamente como na lista quando a pessoa for reconhecível (primeiro nome basta se for único); se não estiver na lista, use o nome escrito. Datas em AAAA-MM-DD; "sexta" = próxima sexta a partir de hoje (inclui hoje). Cada item tem tipo "ausencia" (a pessoa não vem num horário em que viria) ou "extra" (a pessoa vem num horário em que não viria, ou em outro dia). Quando a pessoa troca de turno ("vem à tarde em vez de de manhã", "troca a quarta pela quinta"), gere os dois itens: uma "ausencia" no horário fixo que ela deixa e um "extra" no novo horário. Se só disser que vem num horário a mais, gere só o "extra". maquina: nome da máquina se a mensagem disser qual, senão "". hi e hf: hora inteira de início e de fim (a sala funciona das ${H0}h às ${H1}h). Sem horário dito = dia todo (${H0} e ${H1}); "de manhã" = ${H0} a 12; "à tarde" = 12 a ${H1}; "a partir das 15h" = 15 a ${H1}; "até as 10h" = ${H0} a 10; "das 8h30 às 10h" arredonde para horas cheias (8 a 10). motivo: 1 a 3 palavras (ex.: "consulta", "curso", "licença", "férias") ou "".
+Responda SOMENTE com JSON: {"ausencias":[{"tipo":"ausencia","pessoa":"","inicio":"","fim":"","hi":0,"hf":0,"maquina":"","motivo":""}],"pergunta":""}. Se faltar pessoa ou data, deixe ausencias vazio e escreva em "pergunta" uma pergunta curta.
+Mensagem: """${t}"""`;
+    try{const v=await sample.json(prompt,{modelTier:'quick',cache:false});if(v&&typeof v==='object')return v}
+    catch(e){if(e&&e.code==='not_granted')S.semIA=true}
+  }
+  return localParse(t);
+}
+$('#chatf').addEventListener('submit',async e=>{
+  e.preventDefault();const t=$('#chatin').value.trim();if(!t)return;
+  $('#chatin').value='';S.chat.push({who:'eu',text:t});S.chat.push({who:'bot',text:'Lendo…'});renderChat();
+  const v=await interpretar(t);S.chat.pop();
+  const props=limpar(v);
+  if(props.length)addBot(props.length>1?'Entendi estas ausências:':'Entendi assim:',props);
+  else addBot(v&&v.pergunta?v.pergunta:'Não consegui entender. Tente: “Maria não vem dia 18/12 das 8h às 12h”.');
+});
+S.chat.push({who:'bot',text:'Me diga quem vai faltar ou vir em outro horário (ex.: “Paula falta sexta das 9h às 11h”, “Bernardo vem quinta à tarde em vez de de manhã”). Eu mostro como entendi e você confirma antes de salvar.'});
+
+/* planilha */
+function toISO(v){
+  const s=String(v||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];
+  m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(+m[2])}-${pad(+m[1])}`}
+  if(/^\d{5}$/.test(s)){const d=new Date(Math.round((+s-25569)*864e5));return iso(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}
+  return null;
+}
+function hora(v){const m=String(v||'').trim().toLowerCase().match(/^(\d{1,2})(?:\s*[:h]\s*(\d{1,2}))?/);return m?(+m[1])+(m[2]?+m[2]/60:0):null}
+const DIAK={seg:1,ter:2,qua:3,qui:4,sex:5,sab:6,dom:0};
+function parseDias(t){
+  const r=String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const m=r.match(/(seg|ter|qua|qui|sex)\w*\s*(?:a|ate|-|–)\s*(seg|ter|qua|qui|sex)/);
+  if(m){const o=[];for(let i=DIAK[m[1]];i<=DIAK[m[2]];i++)o.push(i);return o}
+  if(/todos|diari|uteis/.test(r))return[1,2,3,4,5];
+  return [...new Set((r.match(/seg|ter|qua|qui|sex|sab|dom/g)||[]).map(x=>DIAK[x]))].sort();
+}
+const idMaq=n=>{const t=String(n).toLowerCase();let m=t.match(/comp\w*\s*(\d+)/);if(m)return 'pc'+pad(+m[1]);m=t.match(/note\w*\s*(\d+)/);if(m)return 'nb'+(+m[1]);return 'x-'+norm(n).join('-')};
+function tabela(rows){
+  if(!rows||!rows.length)return[];
+  const h=rows[0].map(x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
+  const col=re=>h.findIndex(x=>re.test(x));
+  return {col,linhas:rows.slice(1)};
+}
+/* férias da planilha da GIA: abas por ano, colunas JAN..DEZ com texto livre */
+function feriasGIA(tabs){
+  const out=[];
+  const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  for(const [aba,rows] of Object.entries(tabs||{})){
+    const Y=+aba;if(!(Y>2000)||Y<new Date().getFullYear()-1)continue;
+    const hi=rows.findIndex(r=>r.some(c=>/^servidor$/i.test(String(c).trim())));if(hi<0)continue;
+    const H=rows[hi].map(c=>String(c).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
+    const cn=H.findIndex(c=>c==='servidor');
+    const cm=MES.map(m=>H.findIndex((c,i)=>i>cn&&c.startsWith(m)));
+    for(const r of rows.slice(hi+1)){
+      const nome=String(r[cn]||'').trim();
+      if(!nome||/total|afastamento/i.test(nome)||/^\d+$/.test(nome))continue;
+      cm.forEach((ci,mi)=>{if(ci<0)return;const t=String(r[ci]||'').trim();if(!t)return;
+        const ps=periodosTexto(t,Y,mi+1);if(!ps.length&&/\d/.test(t)&&Y>=new Date().getFullYear())(S.ferNaoLidas=S.ferNaoLidas||[]).push({pessoa:nome,ano:Y,texto:t});
+        for(const p of ps)out.push({pessoa:nome,...p,origem:'Planilha de férias '+Y,texto:t});
+      });
+    }
+  }
+  return out;
+}
+function periodosTexto(t,Y,M){
+  const s=t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const dt=(d,m,y)=>{y=y?(String(y).length===2?2000+ +y:+y):null;return {d:+d,m:+m,y}};
+  const mk=o=>new Date(o.y,o.m-1,o.d);
+  if(/^licen/.test(s)&&!/\d/.test(s)){const a=new Date(Y,M-1,1),b=new Date(Y,M,0);return[{inicio:iso(a),fim:iso(b),tipo:'licença'}]}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){return[{inicio:s,fim:s,tipo:'férias'}]}
+  const dias=(s.match(/\((?:\s*)(\d{1,2})\s*dias?\s*\)|(\d{1,2})\s*dias/)||[]);const nd=+(dias[1]||dias[2]||0);
+  const D='(\\d{1,2})(?:\\s*\\/\\s*(\\d{1,2}))?(?:\\s*\\/\\s*(\\d{2,4}))?\\/?';
+  let m=s.match(new RegExp('^\\s*'+D+'\\s*(?:a|ate|-|–)\\s*'+D));
+  let a,b;
+  if(m){
+    b=dt(m[4],m[5]||M,m[6]);a=dt(m[1],m[2]||b.m,m[3]);
+    if(!b.y)b.y=Y; if(!a.y)a.y=(a.m>b.m&&!m[3]&&!m[6])?b.y-1:b.y;
+    // se o ano não foi escrito e a.m < mês da coluna muito antes, ajusta: período começa no ano da aba
+    if(!m[3]&&!m[6]){a.y=Y;b.y=b.m<a.m?Y+1:Y}
+    let A=mk(a),B=mk(b);
+    if(nd&&((B-A)/864e5+1>nd+5||B<A)){B=new Date(A);B.setDate(B.getDate()+nd-1)}
+    if(B<A)return[];
+    if((B-A)/864e5>70)return[];
+    return[{inicio:iso(A),fim:iso(B),tipo:'férias'}];
+  }
+  m=s.match(new RegExp('^\\s*'+D));
+  if(m&&nd){a=dt(m[1],m[2]||M,m[3]);if(!a.y)a.y=Y;const A=mk(a),B=new Date(A);B.setDate(B.getDate()+nd-1);return[{inicio:iso(A),fim:iso(B),tipo:'férias'}]}
+  return[];
+}
+
+function aplicar(j){
+  const A=j.abas||{};const ab=n=>A[Object.keys(A).find(k=>norm(k).join(' ')===norm(n).join(' '))];
+  let t=tabela(ab('Máquinas'));
+  if(t.linhas){const c={m:t.col(/maquina/),l:t.col(/legenda/),t:t.col(/tipo/),bi:t.col(/bloqueio das/),bf:t.col(/bloqueio as/),bm:t.col(/motivo/)};
+    const eq=t.linhas.filter(r=>r[c.m]).map(r=>{const nm=String(r[c.m]).trim(),lg=c.l>=0?String(r[c.l]||'').trim():'';
+      const o={id:idMaq(nm),nome:lg?`${nm} (${lg})`:nm,tipo:/note/i.test((c.t>=0?r[c.t]:'')+nm)?'nb':'pc'};
+      const bi=hora(r[c.bi]),bf=hora(r[c.bf]);if(bi!==null&&bf!==null&&bf>bi)o.bloq=[{hi:Math.floor(bi),hf:Math.ceil(bf),motivo:String(r[c.bm]||'').trim()||'Indisponível'}];
+      return o});
+    if(eq.length)S.equip=eq}
+  t=tabela(ab('Horários fixos'));S.fixos=[];
+  if(t.linhas){const c={p:t.col(/pessoa|nome/),m:t.col(/maquina/),d:t.col(/dia/),e:t.col(/entrada|inicio/),s:t.col(/saida|fim/),o:t.col(/obs/)};
+    t.linhas.forEach((r,i)=>{const p=String(r[c.p]||'').trim(),hi=hora(r[c.e]),hf=hora(r[c.s]);if(!p||hi===null||hf===null||!r[c.m])return;
+      S.fixos.push({id:'f'+i,pessoa:p,maq:String(r[c.m]).trim(),equip:idMaq(r[c.m]),dias:parseDias(r[c.d]),hi:Math.floor(hi),hf:Math.ceil(hf),obs:c.o>=0?String(r[c.o]||'').trim():''})})}
+  t=tabela(ab('Férias'));const fer=[];
+  if(t.linhas){const c={p:t.col(/pessoa|nome|servidor/),i:t.col(/inicio|de\b/),f:t.col(/fim|ate|retorno/)};
+    for(const r of t.linhas){const p=String(r[c.p]||'').trim(),a=toISO(r[c.i]),b=toISO(r[c.f]);if(p&&a&&b)fer.push({pessoa:p,inicio:a<=b?a:b,fim:a<=b?b:a,tipo:'férias',origem:'Planilha da escala'})}}
+  S.ferNaoLidas=[];
+  S.ferias={itens:fer.concat(feriasGIA(j.ferias_gia))};
+  t=tabela(ab('Ausências'));S.ausPlan=[];
+  if(t.linhas){const c={p:t.col(/pessoa|nome/),i:t.col(/^de|inicio/),f:t.col(/^ate|fim/),hi:t.col(/^das/),hf:t.col(/^as/),m:t.col(/motivo/),t:t.col(/^tipo/),q:t.col(/maquina/)};
+    t.linhas.forEach((r,i)=>{const p=String(r[c.p]||'').trim(),a=toISO(r[c.i]);if(!p||!a)return;const b=toISO(r[c.f])||a;
+      let hi=hora(r[c.hi]),hf=hora(r[c.hf]);hi=hi===null?H0:Math.floor(hi);hf=hf===null?H1:Math.ceil(hf);if(hf<=hi){hi=H0;hf=H1}
+      const ex=c.t>=0&&/vem|extra|troca|presen/i.test(String(r[c.t]||''));
+      const o={id:'p'+i,plan:1,tipo:ex?'extra':'ausencia',pessoa:p,inicio:a<=b?a:b,fim:a<=b?b:a,hi,hf,motivo:c.m>=0?String(r[c.m]||'').trim():''};
+      if(ex){const q=c.q>=0?String(r[c.q]||'').trim():'';const f=S.fixos.find(f=>mesma(f.pessoa,p));o.equip=q?idMaq(q):(f?f.equip:'')}
+      S.ausPlan.push(o)})}
+  t=tabela(ab('Feriados'));S.feriados={};
+  if(t.linhas){const c={d:t.col(/data|dia/),m:t.col(/desc|motivo|nome/)};
+    for(const r of t.linhas){const d=toISO(r[c.d]);if(d)S.feriados[d]=(c.m>=0&&String(r[c.m]||'').trim())||'Sem expediente'}}
+  S.ausChat=Array.isArray(j.chat)?j.chat:[];
+  S.atualizado=j.atualizado||'';
+  juntarAus();
+}
+function juntarAus(){
+  const m=new Map();for(const a of [...(S.ausChat||[]),...(S.ausDb||[])])if(a&&a.id)m.set(a.id,a);
+  S.aus=[...(S.ausPlan||[]),...m.values()];
+}
+render();renderChat();
+const timer=setTimeout(()=>{if(!S.loaded)$('#msgload').textContent='Não consegui carregar os dados da planilha. Recarregue a página.'},10000);
+/* leitura direta das planilhas do Google (funciona fora do Claude, ex.: GitHub Pages).
+   As planilhas precisam estar com "Qualquer pessoa com o link: leitor". No Claude, a leitura direta é bloqueada e o site usa dados.json. */
+const PLAN_ESCALA='1s7fpBKu-TnOcdhKfIalkS2jwErAIIMp7jLPbMtMb1Ao';
+const PLAN_FERIAS='1RKeJNameJbgjwdh3zV1fSsj0BS65ooBc-eAXaPqIkBk';
+const ABAS_ESCALA=['Horários fixos','Máquinas','Férias','Ausências','Feriados'];
+function csv(t){const out=[];let row=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;else if(ch===','){row.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(c);out.push(row);row=[];c=''}else c+=ch}
+  if(c!==''||row.length){row.push(c);out.push(row)}
+  return out.map(r=>r.map(x=>x.trim())).filter(r=>r.some(Boolean));
+}
+async function aba(id,nome){
+  const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(nome)}`);
+  if(!r.ok)throw new Error(r.status);const t=await r.text();if(/^\s*</.test(t))throw new Error('sem acesso');return t;
+}
+async function lerGoogle(){
+  const vistos=new Set(),abas={},fer={};
+  const txt=await Promise.all(ABAS_ESCALA.map(n=>aba(PLAN_ESCALA,n).catch(()=>null)));
+  if(!txt[0])throw new Error('planilha da escala inacessível');
+  ABAS_ESCALA.forEach((n,i)=>{const t=txt[i];if(t&&!vistos.has(t)){vistos.add(t);abas[n]=csv(t)}});
+  const Y=new Date().getFullYear(),anos=[Y-1,Y,Y+1];
+  const ft=await Promise.all(anos.map(y=>aba(PLAN_FERIAS,String(y)).catch(()=>null)));
+  const fv=new Set();anos.forEach((y,i)=>{const t=ft[i];if(t&&!fv.has(t)){fv.add(t);fer[y]=csv(t).map(r=>r.slice(0,15))}});
+  const p=n=>String(n).padStart(2,'0'),d=new Date();
+  return {atualizado:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`,abas,ferias_gia:fer,chat:[],ao_vivo:true};
+}
+async function carregar(){
+  let j=null;
+  if(!window.claude){try{j=await lerGoogle()}catch(e){j=null}}
+  try{
+    if(!j){const r=await fetch('dados.json',{cache:'no-store'});if(!r.ok)throw new Error(r.status);j=await r.json()}
+    aplicar(j);
+    S.loaded=1;clearTimeout(timer);$('#msgload').hidden=true;
+    const a=S.atualizado;$('#atualiz').textContent=j.ao_vivo?`Dados lidos agora das planilhas da escala e de férias (${a.slice(11,16)}).`:a?`Dados das planilhas, atualizados em ${br(a.slice(0,10))} às ${a.slice(11,16)}.`:'';
+    render();
+  }catch(e){if(!S.loaded)$('#msgload').textContent='Não consegui carregar os dados da planilha. Recarregue a página.'}
+}
+carregar();setInterval(carregar,10*60000);
+(async()=>{
+  db=window.claude?await window.claude.use('db').catch(()=>null):null;
+  if(!db){$('#chatBox').hidden=true;$('#semLogin').hidden=false;return}
+  db.collection('aus').onSnapshot(s=>{S.ausDb=s.docs.map(d=>({id:d.id,...d.data()}));juntarAus();render()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
